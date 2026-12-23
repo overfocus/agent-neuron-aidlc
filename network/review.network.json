@@ -1,0 +1,23 @@
+{
+  "version": 0,
+  "name": "aidlc-review",
+  "description": "A second opinion on a published AI-DLC Unit: its commit checked out apart, its check run again, three reviews by different coders, one report. It advises. It never answers an AI-DLC gate, never merges and never writes to the repository it reads.",
+  "budget": {"checks": 1, "reviews": 3},
+  "neurons": [
+    {"id": "unit", "description": "Where a published Unit comes in: { id, unit, commit, base, ... }. A newer commit for the same id replaces the older one and stops its reviews; a claim that is released withdraws it.", "source": true},
+    {"id": "check-out", "description": "Puts the commit's files, its diff and its Unit documents in a folder of their own.", "serve": ["node", "stage.mjs", "check-out"], "env": ["HOME", "USER", "TMPDIR"], "timeout": 300000, "maxHops": 20, "cost": {"checks": 0}, "may": {"read": [".", "../work"], "write": ["../work"]}},
+    {"id": "check", "description": "Runs the project's check on that commit. A failure goes straight to the report: no review is paid for.", "serve": ["node", "stage.mjs", "check"], "env": ["HOME", "USER", "TMPDIR"], "timeout": 1800000, "maxHops": 20, "cost": {"checks": 1}, "may": {"read": [".", "../work"], "write": ["../work"]}},
+    {"id": "review", "description": "One reviewer of three. A review that did not finish is a vote against, with the reason.", "serve": ["node", "stage.mjs", "review"], "env": ["HOME", "USER", "TMPDIR", "AIDLC_REVIEWERS", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"], "count": 3, "timeout": 1800000, "maxHops": 20, "cost": {"reviews": 1}, "may": {"read": [".", "../work"]}},
+    {"id": "tally", "description": "Holds the votes until all three are in.", "serve": ["node", "stage.mjs", "tally"], "env": ["HOME", "USER", "TMPDIR"], "threshold": 3, "within": 3600000, "maxHops": 20, "cost": {"checks": 0}, "may": {"read": ["."]}},
+    {"id": "report", "description": "Writes what a person reads before answering AI-DLC's merge question.", "serve": ["node", "stage.mjs", "report"], "env": ["HOME", "USER", "TMPDIR"], "timeout": 60000, "maxHops": 20, "cost": {"checks": 0}, "may": {"read": ["."], "write": ["../reports"]}}
+  ],
+  "links": [
+    {"from": "unit", "to": "check-out"},
+    {"from": "check-out", "to": "check"},
+    {"from": "check-out", "to": "report"},
+    {"from": "check", "to": "review", "group": true},
+    {"from": "check", "to": "report"},
+    {"from": "review", "to": "tally", "group": true},
+    {"from": "tally", "to": "report"}
+  ]
+}

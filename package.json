@@ -1,0 +1,16 @@
+{
+  "name": "agent-neuron-aidlc",
+  "version": "0.0.0",
+  "private": true,
+  "description": "An agent-neuron network that gives a finished AI-DLC Unit a second opinion before a person merges it: its check run again, three reviews, one report.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "node --test --test-concurrency=4 test/*.test.mjs",
+    "demo": "node bin/demo.mjs",
+    "review": "node bin/review.mjs review",
+    "watch": "node bin/review.mjs watch",
+    "pin": "node bin/review.mjs pin"
+  }
+}
