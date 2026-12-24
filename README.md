@@ -23,10 +23,10 @@ flowchart TD
 ```
 
 > **Status: this has never run against a real AI-DLC project, or with real
-> reviewers, and the teammate's side has only run on the same computer.** The engine,
-> git and the signatures are real here. The Units are made with git the
-> way AI-DLC's source does it, at commit `3f69474`, and the reviewers are made up.
-> See [What I assumed](#what-i-assumed).
+> reviewers.** The engine, git and the signatures are real here. The Units are made
+> with git the way AI-DLC's source does it, at commit `3f69474`, and the reviewers
+> are made up. A teammate's answer has come from another machine: two Linux
+> containers with only SSH between them. See [What I assumed](#what-i-assumed).
 
 ## It advises, and that is all
 
