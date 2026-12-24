@@ -2,5 +2,6 @@ node_modules/
 runs/
 work/
 reports/
+signoff/
 .env
 .DS_Store

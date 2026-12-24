@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// One neuron of review.network.json: `node stage.mjs <stage>`. Every route is
+// One neuron of review.network.json or signoff.network.json: `node stage.mjs <stage>`. Every route is
 // here; AI-DLC is claims.mjs's, the coders are reviewers.mjs's.
 //
 // The Unit rides in the payload:
 //   { id, unit, commit, base, owner?, generation?, claim?, cache, work, reports, check?, ...what stages add }
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { titleOf } from '../lib/signoff.mjs';
 import { change, documents, files } from './claims.mjs';
 import { exec } from './exec.mjs';
 import { review, reviewers } from './reviewers.mjs';
@@ -71,9 +72,32 @@ const STAGES = {
     mkdirSync(t.reports, { recursive: true });
     writeFileSync(file, text(t, approve, yes));
     rmSync(t.dir, { recursive: true, force: true });
-    return { payload: { id: t.id, unit: t.unit, commit: t.commit, advice: approve ? 'merge' : 'look closer', why: t.why ?? `${yes} of ${t.votes.length} reviewers would merge it`, votes: t.votes ?? [], report: file } };
+    return { payload: { id: t.id, unit: t.unit, commit: t.commit, owner: t.owner, advice: approve ? 'merge' : 'look closer', why: t.why ?? `${yes} of ${t.votes.length} reviewers would merge it`, base: t.base, changed: t.changed.length, check: t.check, checked: t.checked, votes: t.votes ?? [], report: file } };
+  },
+
+  // The teammate may not have the report, so the question holds what it says.
+  // All of it is under their signature.
+  question(r) {
+    if (r.withdrawn) return { payload: r, to: ['closed'] };
+    return {
+      payload: {
+        title: titleOf(r),
+        notes: [
+          `The advice: ${r.advice}. ${r.why}.`,
+          `Commit ${r.commit}${r.owner ? `, published by ${r.owner}` : ''}, compared with ${short(r.base)}: ${r.changed} file${r.changed === 1 ? '' : 's'} changed.`,
+          `Check: ${checked(r)}.`,
+          ...r.votes.map((v) => `${v.by} ${v.failed ? `gave no review (${v.failed})` : v.approve ? 'would merge it' : 'would not merge it'}${v.findings.length ? `: ${v.findings.join('; ')}` : v.failed ? '' : ', no findings'}`),
+          'This is advice to the person who decides in AI-DLC. It merges nothing.',
+        ],
+        commit: r.commit,
+        options: [{ id: 'merge', label: 'I would merge it' }, { id: 'wait', label: 'Not yet' }],
+      },
+      to: ['teammate'],
+    };
   },
 };
+
+const checked = (t) => (t.check ? `\`${t.check}\` ${t.checked ? 'passes' : t.checked === false ? 'fails' : 'was not run'}` : 'none was given, so none was run');
 
 function text(t, approve, yes) {
   const vote = (v) => {
@@ -90,7 +114,7 @@ function text(t, approve, yes) {
     '',
     `- **Commit:** \`${t.commit}\`${t.owner ? `, published by ${t.owner}` : ''}`,
     `- **Compared with:** \`${short(t.base)}\`, ${count(t.changed.length, 'file')} changed`,
-    `- **Check:** ${t.check ? `\`${t.check}\` ${t.checked ? 'passes' : t.checked === false ? 'fails' : 'was not run'}` : 'none was given, so none was run'}`,
+    `- **Check:** ${checked(t)}`,
     ...(t.output ? ['', '```', t.output.replaceAll('```', "'''"), '```'] : []),
     ...(t.votes ? ['', '## Reviews', '', t.votes.map(vote).join('\n\n')] : []),
     '',

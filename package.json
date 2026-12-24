@@ -9,6 +9,7 @@
   "scripts": {
     "check": "node --test --test-concurrency=4 test/*.test.mjs",
     "demo": "node bin/demo.mjs",
+    "demo:signoff": "node bin/signoff-demo.mjs",
     "review": "node bin/review.mjs review",
     "watch": "node bin/review.mjs watch",
     "pin": "node bin/review.mjs pin"

@@ -23,7 +23,8 @@ flowchart TD
 ```
 
 > **Status: this has never run against a real AI-DLC project, or with real
-> reviewers.** The engine and git are real here. The Units are made with git the
+> reviewers, and the teammate's side has only run on the same computer.** The engine,
+> git and the signatures are real here. The Units are made with git the
 > way AI-DLC's source does it, at commit `3f69474`, and the reviewers are made up.
 > See [What I assumed](#what-i-assumed).
 
@@ -46,7 +47,7 @@ differ, the report is about something else.
 You need git, Node 22 and a Rust toolchain. No AI-DLC, model or account.
 
 ```sh
-cargo install --git https://github.com/overfocus/agent-neuron --rev e2570f65d445b8c426b32d1620feb605fcb228c3 --locked agent-neuron-engine-rs
+cargo install --git https://github.com/overfocus/agent-neuron --rev 17a37f90de2044524ede99c8c2e0731e0b5ce1a2 --locked agent-neuron-engine-rs
 npm run demo
 ```
 
@@ -73,6 +74,46 @@ npm run watch  -- --from ../shop --check "npm test"                            #
 `--check` runs in a shell on this computer, on code that nobody has merged yet, in
 a folder of its own and not in a sandbox. Reports are written to `reports/`.
 
+## Ask a teammate on another computer
+
+Someone else can say whether they would merge it, without having the project. Add
+`--grants` and `--asks` to `review` or `watch`:
+
+```sh
+npm run watch -- --from ../shop --check "npm test" --grants people.json --asks ~/shared/asks
+```
+
+Each report becomes a question in that folder, holding the commit, the check and
+what each reviewer found. Your teammate opens it on their own computer and
+chooses *I would merge it*, *Not yet* or *No*:
+
+```sh
+neuron-engine desk --asks ~/shared/asks --as dee --key ~/.ssh/approvals
+```
+
+Their SSH key signs the answer, and the engine checks it before taking it
+([how](https://github.com/overfocus/agent-neuron/blob/main/docs/decisions/0040-approvals-across-machines.md)).
+`people.json` says whose keys count:
+
+```json
+{"version": 0, "people": [{"id": "dee", "answers": ["teammate"], "keys": ["ssh-ed25519 AAAA..."]}]}
+```
+
+The folder can be any that both computers reach: synced, shared or copied. The
+answer is written to `reports/<unit>-<commit>.decision.md`, with the signed files
+beside it for anyone to check again. `npm run demo:signoff` shows it on one
+computer, for free.
+
+- **It is advice too.** Nothing is sent to AI-DLC. You still answer its gate.
+- **The first answer counts.** One listed person decides for all of them.
+- **A newer publish, or a released claim, withdraws the question** when `watch` sees it.
+- **A question is open for a day.** `watch` can be stopped and started meanwhile: it
+  is the same question, an answer that came in between is taken, and no review runs
+  again. `review` has to stay up until the answer comes.
+- **If a Unit is published again while `watch` is down**, the old question stays on
+  your teammate's page until it expires. An answer to it is never taken.
+- **The files are not encrypted.** Whoever can read the folder can read the findings.
+
 The reviewers are in [`network/reviewers.json`](network/reviewers.json); point
 `AIDLC_REVIEWERS` at another file to change them. There must be three. A reviewer
 can also be any program: `{"by": "mine", "kind": "command", "command": ["./review.sh"]}`
@@ -81,7 +122,8 @@ reads the prompt on stdin and ends its answer with
 
 ## The rules, and where they are
 
-All in [`network/review.network.json`](network/review.network.json):
+In [`network/review.network.json`](network/review.network.json), and the last one in
+[`network/signoff.network.json`](network/signoff.network.json):
 
 | Rule | Field |
 |---|---|
@@ -89,6 +131,7 @@ All in [`network/review.network.json`](network/review.network.json):
 | No report before all three have voted | `"threshold": 3` on `tally` |
 | One check and three reviews for each publish, at most | `budget` and `cost` |
 | A newer publish replaces an older one | `replaces`, with the claim's name as its key |
+| A teammate has a day to answer | `"human": true` and `timeout` on `teammate` |
 
 Two approvals of three make the advice "merge"; that is in
 [`network/stage.mjs`](network/stage.mjs). A failed check goes straight to the
