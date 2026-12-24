@@ -47,7 +47,7 @@ differ, the report is about something else.
 You need git, Node 22 and a Rust toolchain. No AI-DLC, model or account.
 
 ```sh
-cargo install --git https://github.com/overfocus/agent-neuron --rev 17a37f90de2044524ede99c8c2e0731e0b5ce1a2 --locked agent-neuron-engine-rs
+cargo install --git https://github.com/overfocus/agent-neuron --rev eab96177dca5df3e3fd209227939edb24dc3bdb5 --locked agent-neuron-engine-rs
 npm run demo
 ```
 
