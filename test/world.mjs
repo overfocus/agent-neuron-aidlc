@@ -1,12 +1,12 @@
 // What the tests and the demo share: a git repository with Units published the
 // way `aidlc unit publish` does it, and made-up reviewers. No AI-DLC, no model.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { runLive } from '../lib/engine.mjs';
+import { engine, runLive } from '../lib/engine.mjs';
 import { fetch, published } from '../network/claims.mjs';
 
 const ID8 = '0a1b2c3d';
@@ -103,6 +103,54 @@ setTimeout(() => { log('end'); console.log(say ?? 'I read it.\\n' + JSON.stringi
     },
   };
   return w;
+}
+
+/**
+ * A teammate on their own computer: a key of their own, the page the engine
+ * serves for them, and the folder that both sides share. Ends with `end()`.
+ */
+export function teammate(at, by = 'dee') {
+  const home = mkdtempSync(join(at, 'teammate-'));
+  const asks = join(at, 'asks');
+  mkdirSync(asks, { recursive: true });
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', '', '-f', join(home, 'key')]);
+  const grants = join(at, 'grants.json');
+  let page;
+  const t = {
+    asks, grants,
+    flags: ['--grants', grants, '--asks', asks],
+    /** Hands over the public half of the key: this side may now check it. */
+    listed(more = {}) {
+      writeFileSync(grants, JSON.stringify({ version: 0, people: [{ id: by, answers: ['teammate'], keys: [readFileSync(join(home, 'key.pub'), 'utf8').trim()], ...more }] }));
+      return t;
+    },
+    async open() {
+      const child = spawn(engine(), ['desk', '--asks', asks, '--as', by, '--key', join(home, 'key')], { stdio: ['ignore', 'pipe', 'pipe'] });
+      process.once('exit', () => child.kill());
+      let said = '';
+      for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (said += d));
+      await until('the page', () => /desk: http\S+\n/.test(said));
+      const url = new URL(/desk: (http\S+)/.exec(said)[1]);
+      page = { child, url, headers: { 'x-desk-token': url.searchParams.get('token'), origin: url.origin } };
+      return url;
+    },
+    items: async () => (await (await globalThis.fetch(`${page.url.origin}/state`, { headers: page.headers })).json()).items,
+    /** The open question whose title matches, once it is there. */
+    async question(like = /./) {
+      for (const end = Date.now() + 15000; Date.now() < end; await sleep(50)) {
+        const q = (await t.items()).find((i) => i.status === 'waiting' && like.test(i.title));
+        if (q) return q;
+      }
+      return assert.fail(`no question like ${like}`);
+    },
+    /** `option`: one of the question's, or `no` for the page's No. */
+    async answer(q, option, why) {
+      const r = await globalThis.fetch(`${page.url.origin}/answer`, { method: 'POST', headers: page.headers, body: JSON.stringify({ item: q.id, ...(option === 'no' ? { kind: 'no' } : { kind: 'choose', option }), ...(why && { why }) }) });
+      assert.equal(r.status, 200, await r.text());
+    },
+    end: () => page?.child.kill(),
+  };
+  return t;
 }
 
 export const REFUND = { 'refund.mjs': 'export const refund = (paid, asked) => Math.min(paid, asked);\n' };

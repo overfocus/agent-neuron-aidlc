@@ -1,0 +1,16 @@
+{
+  "version": 0,
+  "name": "aidlc-signoff",
+  "description": "A finished report becomes a question that a teammate answers from another computer, signed with their key (agent-neuron decision 0040). It advises too: AI-DLC's own gate is still answered by a person in AI-DLC.",
+  "neurons": [
+    {"id": "report", "description": "Where a finished report comes in, keyed by its Unit. A newer commit of the Unit withdraws the question about the older one.", "source": true},
+    {"id": "question", "description": "Makes the report the question: what was found, and two answers to choose from.", "serve": ["node", "stage.mjs", "question"], "env": ["HOME", "USER", "TMPDIR"], "timeout": 60000, "may": {"read": ["."]}},
+    {"id": "teammate", "description": "Would you merge this Unit? Your answer is advice to the person who decides in AI-DLC.", "human": true, "timeout": 86400000},
+    {"id": "closed", "description": "Where a withdrawal ends. That it was sent takes the open question down.", "run": ["true"]}
+  ],
+  "links": [
+    {"from": "report", "to": "question"},
+    {"from": "question", "to": "teammate"},
+    {"from": "question", "to": "closed"}
+  ]
+}
