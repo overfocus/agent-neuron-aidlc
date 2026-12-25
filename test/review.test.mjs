@@ -119,3 +119,14 @@ test('a Unit that changes nothing outside aidlc/ is reported, not reviewed', asy
   assert.equal(w.calls().length, 0);
   assert.ok(existsSync(r.report));
 });
+
+test('a report with long findings arrives whole', async () => {
+  // The engine's stream cuts a payload over 2000 characters to a preview.
+  const long = Array.from({ length: 12 }, (_, i) => `refund.mjs:${i} ${'goes wrong when the amount is negative '.repeat(6)}`);
+  const w = world([no(...long), no(...long), no(...long)]);
+  w.publish('refunds', REFUND);
+  const [r, ...more] = await w.review();
+  assert.equal(more.length, 0);
+  assert.equal(r.advice, 'look closer');
+  assert.deepEqual(r.votes.map((v) => v.findings), [long, long, long]);
+});

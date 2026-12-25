@@ -1,13 +1,27 @@
 // Runs one command to its end: { ok, code, out, err, why }. It is stopped, with
-// everything it started, when `signal` aborts or after `ms`.
+// everything it started, when `signal` aborts or after `ms`, and also when this
+// process is killed.
 import { spawn } from 'node:child_process';
 
 const STOP_MS = 1500;
+
+/**
+ * Ends the group `pid` when this process dies in any way. A stopped engine kills
+ * its stages at once (SIGKILL), so a stage cannot do it itself: the guard sees its
+ * input end. Returns what sends the guard home.
+ */
+function guard(pid) {
+  const g = spawn('sh', ['-c', 'read _; kill -KILL "-$0"', String(pid)], { stdio: ['pipe', 'ignore', 'ignore'], detached: true });
+  g.on('error', () => {});
+  g.stdin.on('error', () => {});
+  return () => g.kill('SIGKILL');
+}
 
 export function exec([bin, ...args], { cwd, input = '', env = process.env, ms, signal }) {
   return new Promise((done) => {
     // Its own group, so a stop reaches what the command started too.
     const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true });
+    const dismiss = child.pid ? guard(child.pid) : () => {};
     let out = '';
     let err = '';
     let stopped = '';
@@ -33,6 +47,7 @@ export function exec([bin, ...args], { cwd, input = '', env = process.env, ms, s
     const over = (r) => {
       clearTimeout(timer);
       clearTimeout(kill);
+      dismiss();
       process.off('exit', gone);
       signal?.removeEventListener('abort', onAbort);
       done(r);

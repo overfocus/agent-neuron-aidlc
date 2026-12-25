@@ -1,7 +1,7 @@
 // Work on a commit nobody waits for is stopped.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { ROOT } from '../lib/engine.mjs';
@@ -62,4 +62,18 @@ test('watch finds a publish, reports it once, and leaves nothing running when it
   await b.end();
   assert.equal(w.calls().length, 6);
   assert.equal(readdirSync(join(w.out, 'reports')).length, 2);
+});
+
+test('stopped halfway, it leaves no reviewer running, nor what a reviewer started', async () => {
+  const w = world([0, 1, 2].map((i) => ({ approve: true, findings: [], sh: `echo $$ > ../../../child-${i}; sleep 60; true` })));
+  w.publish('refunds', REFUND);
+  const l = w.live();
+  l.look();
+  const started = () => readdirSync(w.at).filter((f) => f.startsWith('child-')).map((f) => Number(readFileSync(join(w.at, f), 'utf8')));
+  await until('three reviews', () => w.calls().length === 3 && started().filter(Boolean).length === 3);
+  const pids = [...w.calls().map((c) => c.pid), ...started()];
+  assert.equal(pids.filter(alive).length, 6);
+  l.stop(); // the engine kills every stage at once: none of them can clean up
+  await l.done;
+  await until('all six gone', () => !pids.some(alive));
 });
