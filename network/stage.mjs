@@ -72,7 +72,10 @@ const STAGES = {
     mkdirSync(t.reports, { recursive: true });
     writeFileSync(file, text(t, approve, yes));
     rmSync(t.dir, { recursive: true, force: true });
-    return { payload: { id: t.id, unit: t.unit, commit: t.commit, owner: t.owner, advice: approve ? 'merge' : 'look closer', why: t.why ?? `${yes} of ${t.votes.length} reviewers would merge it`, base: t.base, changed: t.changed.length, check: t.check, checked: t.checked, votes: t.votes ?? [], report: file } };
+    const full = `${t.dir}.report.json`;
+    writeFileSync(full, JSON.stringify({ id: t.id, unit: t.unit, commit: t.commit, owner: t.owner, advice: approve ? 'merge' : 'look closer', why: t.why ?? `${yes} of ${t.votes.length} reviewers would merge it`, base: t.base, changed: t.changed.length, check: t.check, checked: t.checked, votes: t.votes ?? [], report: file }));
+    // The engine's stream cuts a long payload to a preview, so it only says where the report is.
+    return { payload: { id: t.id, unit: t.unit, commit: t.commit, report: file, full } };
   },
 
   // The teammate may not have the report, so the question holds what it says.
